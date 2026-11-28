@@ -225,8 +225,21 @@ jobs:
     name: Publish Release
     needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract version
+        id: get_version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            VERSION="${{ github.ref_name }}"
+          else
+            VERSION=$(grep 'version: ' pubspec.yaml | sed 's/version: //' | cut -d'+' -f1 | tr -d '[:space:]')
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -239,7 +252,35 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.get_version.outputs.version }}
+          name: DonatonTimer v${{ steps.get_version.outputs.version }}
           draft: false
           files: release-artifacts/*
+          body: |
+            ## Что нового в v${{ steps.get_version.outputs.version }}
+
+            - **DonateX:** Исправлено подключение и получение донатов через SignalR WebSocket (`controls-hub` с передачей `access_token`, ожидание открытия сокета `channel.ready`, корректная обработка ошибок handshake и автоматическое переподключение) — закрывает #36
+
+            Спасибо [@LakiPakki](https://github.com/LakiPakki) за вклад (#37)!
+
+            **Full Changelog**: https://github.com/MjKey/DonatonTimer/compare/3.0.8...${{ steps.get_version.outputs.version }}
+
+            ---
+
+            ### Скачать:
+
+            | Платформа | Тип пакета | Архитектура | Ссылка |
+            | :--- | :--- | :---: | :---: |
+            | **Windows** | Установщик | x64 | [![Скачать](https://img.shields.io/badge/Скачать-.exe-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/DonatonTimer_v${{ steps.get_version.outputs.version }}_Setup.exe) |
+            | **Windows** | Портативная | x64 | [![Скачать](https://img.shields.io/badge/Скачать-.zip-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/DonatonTimer_v${{ steps.get_version.outputs.version }}_Portable.zip) |
+            | **Linux** | AppImage | x86_64 | [![Скачать](https://img.shields.io/badge/Скачать-AppImage-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/donaton_timer-linux-x86_64.AppImage) |
+            | **Linux** | AppImage | ARM64 | [![Скачать](https://img.shields.io/badge/Скачать-AppImage-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/donaton_timer-linux-arm64.AppImage) |
+            | **Linux** | Пакет (Debian / Ubuntu) | amd64 | [![Скачать](https://img.shields.io/badge/Скачать-.deb-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/donaton-timer_${{ steps.get_version.outputs.version }}_amd64.deb) |
+            | **Linux** | Пакет (Fedora / RHEL) | x86_64 | [![Скачать](https://img.shields.io/badge/Скачать-.rpm-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/donaton-timer-${{ steps.get_version.outputs.version }}-2.x86_64.rpm) |
+            | **Linux** | Архив | x86_64 | [![Скачать](https://img.shields.io/badge/Скачать-.tar.gz-1f6feb?style=flat-square&labelColor=21262d)](https://github.com/MjKey/DonatonTimer/releases/download/${{ steps.get_version.outputs.version }}/donaton_timer-linux-x86_64.tar.gz) |
+
+            ---
+
+            ### Поддержать проект - https://pay.cloudtips.ru/p/cf634f74 • https://dalink.to/mjk3y
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
