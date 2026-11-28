@@ -14,6 +14,7 @@ import 'package:donaton_timer/services/storage_service.dart';
 import 'package:donaton_timer/theme/app_theme.dart';
 import 'package:donaton_timer/widgets/app_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nes_ui/nes_ui.dart';
 import 'package:provider/provider.dart';
@@ -33,6 +34,7 @@ void main() {
   late DonationService donations;
 
   setUp(() async {
+    SystemChannels.system.setMessageHandler((dynamic _) async => null);
     SharedPreferences.setMockInitialValues({});
     theme = ThemeProvider();
     await theme.init();
