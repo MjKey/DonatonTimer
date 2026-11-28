@@ -76,6 +76,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> unmountAndFlush(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  }
+
   testWidgets('switches both ways in settings without restarting the timer', (
     tester,
   ) async {
@@ -130,6 +135,7 @@ void main() {
     expect(find.byType(AppBar), findsNothing);
     expect(find.byType(NesContainer), findsWidgets);
     expect(timer.duration, pausedDuration + 60);
+    await unmountAndFlush(tester);
     expect(tester.takeException(), isNull);
   });
 
@@ -169,6 +175,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(timer.duration, 0);
+      await unmountAndFlush(tester);
       expect(tester.takeException(), isNull);
     });
   }
@@ -213,6 +220,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
+    await unmountAndFlush(tester);
     expect(tester.takeException(), isNull);
   });
 }
