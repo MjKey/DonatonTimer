@@ -597,7 +597,7 @@ class _MainScreenState extends State<MainScreen> with WindowListener {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${localization.tr('version')}: 3.0.8',
+                    '${localization.tr('version')}: 3.0.9',
                     style: const TextStyle(fontSize: 12),
                   ),
                   const SizedBox(height: 24),
