@@ -10,9 +10,13 @@ import 'log_manager.dart';
 /// Адаптер для DonateX.
 /// Использует SignalR WebSocket протокол.
 class DonateXAdapter extends BaseDonationServiceAdapter {
+  // ВАЖНО: negotiate и WebSocket должны идти на ОДИН И ТОТ ЖЕ хаб.
+  // Живой виджет DonateX подключается к wss://donatex.gg/api/controls-hub
+  // с параметрами id=<connectionToken>&access_token=<token>.
+  static const String _hubName = 'controls-hub';
   static const String _negotiateUrl =
-      'https://donatex.gg/api/controls-hub/negotiate?negotiateVersion=1';
-  static const String _wsBaseUrl = 'wss://donatex.gg/api/donations-hub';
+      'https://donatex.gg/api/$_hubName/negotiate?negotiateVersion=1';
+  static const String _wsBaseUrl = 'wss://donatex.gg/api/$_hubName';
 
   final Logger _logger = Logger('DonateXAdapter');
 
@@ -85,7 +89,7 @@ class DonateXAdapter extends BaseDonationServiceAdapter {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['connectionToken'] as String?;
+        return (data['connectionToken'] ?? data['connectionId']) as String?;
       }
 
       LogManager.error('DonateX: ошибка negotiate - ${response.statusCode}');
@@ -98,11 +102,25 @@ class DonateXAdapter extends BaseDonationServiceAdapter {
 
   Future<void> _initWebSocket(String connectionToken) async {
     try {
-      final wsUrl = '$_wsBaseUrl?id=$connectionToken';
-      _channel = WebSocketChannel.connect(Uri.parse(wsUrl));
-      LogManager.info('DonateX: WebSocket создан');
+      // Закрываем предыдущее соединение, чтобы не копились дубли при реконнекте
+      await _subscription?.cancel();
+      _subscription = null;
+      try {
+        await _channel?.sink.close();
+      } catch (_) {}
+      _channel = null;
 
-      _subscription = _channel!.stream.listen(
+      final wsUrl =
+          '$_wsBaseUrl?id=${Uri.encodeQueryComponent(connectionToken)}'
+          '&access_token=${Uri.encodeQueryComponent(_authToken!)}';
+      final channel = WebSocketChannel.connect(Uri.parse(wsUrl));
+      _channel = channel;
+
+      // Ждём реального открытия сокета (раньше статус мог «зависнуть»)
+      await channel.ready;
+      LogManager.info('DonateX: WebSocket открыт');
+
+      _subscription = channel.stream.listen(
         _handleMessage,
         onError: (error) {
           LogManager.error('DonateX: ошибка WebSocket - $error');
@@ -122,8 +140,7 @@ class DonateXAdapter extends BaseDonationServiceAdapter {
         },
       );
 
-      // Send protocol handshake after small delay
-      Future.delayed(const Duration(milliseconds: 100), _sendProtocolHandshake);
+      _sendProtocolHandshake();
     } catch (e) {
       LogManager.error('DonateX: ошибка создания WebSocket - $e');
       updateStatus(ConnectionStatus.error);
@@ -186,6 +203,9 @@ class DonateXAdapter extends BaseDonationServiceAdapter {
 
   void _handleMessage(dynamic message) {
     final data = message.toString();
+    LogManager.info(
+      'DonateX: raw <- ${data.length > 300 ? '${data.substring(0, 300)}...' : data.replaceAll(_recordSeparator, '␞')}',
+    );
 
     // Split by record separator (SignalR sends multiple messages)
     for (final part in data.split(_recordSeparator)) {
@@ -203,6 +223,13 @@ class DonateXAdapter extends BaseDonationServiceAdapter {
           _reconnectAttempts = 0;
           _startHeartbeatTimer();
           LogManager.info('DonateX: подключено');
+          continue;
+        }
+
+        // Ошибка handshake: {"error":"..."}
+        if (json.containsKey('error') && !json.containsKey('type')) {
+          LogManager.error('DonateX: handshake отклонён - ${json['error']}');
+          updateStatus(ConnectionStatus.error);
           continue;
         }
 
@@ -231,14 +258,33 @@ class DonateXAdapter extends BaseDonationServiceAdapter {
       return;
     }
 
-    if (type == 3) return;
+    // type 3 = completion (ответ на наш вызов, напр. JoinDonationWidgetGroup)
+    if (type == 3) {
+      final error = json['error'];
+      if (error != null) {
+        LogManager.error(
+          'DonateX: сервер отклонил вызов (invocationId: ${json['invocationId']}): $error',
+        );
+      } else {
+        LogManager.info(
+          'DonateX: вызов ${json['invocationId']} выполнен: ${json['result'] ?? 'ok'}',
+        );
+      }
+      return;
+    }
 
-    // type 6 = ping response, ignore
-    if (type == 6) return;
+    // type 6 = ping от сервера: отвечаем pong
+    if (type == 6) {
+      _sendPing();
+      return;
+    }
 
     // type 7 = close
     if (type == 7) {
-      LogManager.warning('DonateX: сервер закрыл соединение');
+      LogManager.warning(
+        'DonateX: сервер закрыл соединение (${json['error'] ?? 'без причины'})',
+      );
+      _scheduleReconnect();
       return;
     }
 
