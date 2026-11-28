@@ -147,6 +147,7 @@ as a local file in an OBS Browser Source.
 In OBS Studio -> Docks -> Custom Browser Docks... -> Add name and paste `http://localhost:7575/mini`.
 
 ### Streamer.bot Integration Guide
+
 Detailed instructions are available in the [Wiki](https://github.com/MjKey/DonatonTimer/wiki).
 
 In short:
@@ -185,6 +186,7 @@ If you have any questions or encounter bugs, please feel free to open an Issue o
 Special thanks to our contributors:
 - [@Dertosh](https://github.com/Dertosh) — Centrifugo protocol for DonationAlerts, auto token extraction, testing suite, timer widget API and OBS guide.
 - [@amiyadin](https://github.com/amiyadin) — Classic v2 Material UI style, theme switching support, and UI tests.
+- [@LakiPakki](https://github.com/LakiPakki) — DonateX SignalR hub connection and donation receiving fix.
 
 ## License
 

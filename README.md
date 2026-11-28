@@ -13,11 +13,10 @@
 
 ---
 
-## Инструкция
+## Инструкция в Wiki
 
 ✦ [RU Wiki](https://github.com/MjKey/DonatonTimer/wiki/Настройка-и-использование-%5BRU%5D)
 ✦ [EN Wiki](https://github.com/MjKey/DonatonTimer/wiki/Setting-and-using-%5BEN%5D)
-✦ [RU Site](https://timer.mjkey.ru/#instructions)
 
 ---
 
@@ -203,6 +202,7 @@
 Особая благодарность авторам за вклад в развитие проекта:
 - [@Dertosh](https://github.com/Dertosh) — протокол Centrifugo для DonationAlerts, автополучение токена, автоматические тесты, документация по локальному API таймера и пример OBS-виджета.
 - [@amiyadin](https://github.com/amiyadin) — классический стиль интерфейса v2 (Material), поддержка тем оформления и тесты компонентов интерфейса.
+- [@LakiPakki](https://github.com/LakiPakki) — исправление SignalR подключения и приёма донатов для сервиса DonateX.
 
 ## Лицензия
 
