@@ -21,6 +21,38 @@ import 'services/sound_service.dart';
 import 'services/log_manager.dart';
 import 'screens/main_screen.dart';
 
+/// Подключает обработчик начисления времени и автоматически подключает
+/// включённые в настройках сервисы донатов.
+Future<void> connectEnabledDonationServices({
+  required DonationService donationService,
+  required TimerProvider timerProvider,
+}) async {
+  // Connect donation service to timer BEFORE auto-connecting adapters so
+  // donations arriving during connect() never lose timer seconds.
+  donationService.onTimeAdded = (seconds) {
+    timerProvider.addTime(seconds);
+  };
+
+  // Auto-connect enabled services from saved settings
+  final settings = donationService.settings;
+  LogManager.info('Проверка сохранённых настроек сервисов...');
+  for (final config in settings.serviceConfigs.values) {
+    LogManager.info('Сервис ${config.serviceName}: enabled=${config.enabled}');
+    if (config.enabled) {
+      try {
+        LogManager.info('Подключение к ${config.serviceName}...');
+        await donationService.connectAdapter(
+          config.serviceName,
+          config.credentials,
+        );
+        LogManager.info('${config.serviceName} успешно подключён');
+      } catch (e) {
+        LogManager.error('Не удалось подключиться к ${config.serviceName}: $e');
+      }
+    }
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -92,27 +124,6 @@ void main() async {
   donationService.registerAdapter(StreamerBotAdapter());
   LogManager.info('Адаптер StreamerBot зарегистрирован');
   
-  // Auto-connect enabled services from saved settings
-  final settings = donationService.settings;
-  LogManager.info('Проверка сохранённых настроек сервисов...');
-  for (final config in settings.serviceConfigs.values) {
-    LogManager.info('Сервис ${config.serviceName}: enabled=${config.enabled}');
-    if (config.enabled) {
-      try {
-        LogManager.info('Подключение к ${config.serviceName}...');
-        await donationService.connectAdapter(config.serviceName, config.credentials);
-        LogManager.info('${config.serviceName} успешно подключён');
-      } catch (e) {
-        LogManager.error('Не удалось подключиться к ${config.serviceName}: $e');
-      }
-    }
-  }
-  
-  // Connect donation service to timer
-  donationService.onTimeAdded = (seconds) {
-    timerProvider.addTime(seconds);
-  };
-
   // Initialize sound service for donation notifications
   final soundService = SoundService();
   await soundService.init();
@@ -164,6 +175,13 @@ void main() async {
   donationService.donationStream.listen((_) {
     soundService.playSound();
   });
+
+  // Wire timer callback and auto-connect enabled services after all listeners
+  // (timer, sound, web server) are ready.
+  await connectEnabledDonationServices(
+    donationService: donationService,
+    timerProvider: timerProvider,
+  );
 
   // Запуск основного приложения после завершения всей инициализации
   runApp(
