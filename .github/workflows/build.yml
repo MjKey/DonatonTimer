@@ -259,11 +259,11 @@ jobs:
           body: |
             ## Что нового в v${{ steps.get_version.outputs.version }}
 
-            - **DonateX:** Исправлено подключение и получение донатов через SignalR WebSocket (`controls-hub` с передачей `access_token`, ожидание открытия сокета `channel.ready`, корректная обработка ошибок handshake и автоматическое переподключение) — закрывает #36
+            - **Автоподключение сервисов:** Обработчик начисления времени `onTimeAdded` (а также уведомления звука и веб-сервера) теперь подключается до автоподключения донат-сервисов при запуске, благодаря чему донаты, пришедшие во время подключения адаптеров, больше не теряют начисление времени — закрывает #38
 
-            Спасибо [@LakiPakki](https://github.com/LakiPakki) за вклад (#37)!
+            Спасибо [@madKULOLO](https://github.com/madKULOLO) за подробный разбор бага (#38)!
 
-            **Full Changelog**: https://github.com/MjKey/DonatonTimer/compare/3.0.8...${{ steps.get_version.outputs.version }}
+            **Full Changelog**: https://github.com/MjKey/DonatonTimer/compare/3.0.9...${{ steps.get_version.outputs.version }}
 
             ---
 
